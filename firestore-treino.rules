@@ -13,3 +13,14 @@ match /treino_sessoes/{id} {
     && resource.data.fim == null;
   allow delete: if false;
 }
+
+// Fotos de perfil (cada um só altera a própria)
+match /treino_perfis/{p} {
+  allow read: if request.auth != null
+    && request.auth.token.email.lower() in ['gvinmaho92@gmail.com', 'jesielymelo@gmail.com'];
+  allow create, update: if request.auth != null
+    && {'gvinmaho92@gmail.com': 'ele', 'jesielymelo@gmail.com': 'ela'}.get(request.auth.token.email.lower(), '') == p
+    && request.resource.data.foto is string
+    && request.resource.data.foto.size() < 400000;
+  allow delete: if false;
+}
