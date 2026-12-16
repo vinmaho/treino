@@ -36,9 +36,10 @@ header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
 .days button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .days button[aria-selected=true] small{color:var(--mut)}
 </style>
+<div id="net" class="net" hidden role="status">Sem internet. Suas marcações ficam salvas e são enviadas quando a conexão voltar.</div>
 <header>
   <div class="wrap">
-    <div class="top"><h1>Treino do casal</h1><button id="sair">Sair · <span id="quem"></span></button></div>
+    <div class="top"><h1>Treino do casal</h1><div class="acct"><button id="acct" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"><span class="av" id="av"></span><span id="quem"></span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><div id="menu" class="menu" role="menu" hidden><div class="mi"><b id="mnome"></b><span id="memail"></span></div><button id="sair" role="menuitem">Sair da conta</button></div></div></div>
     <p class="sub">5 dias por semana, cada um com a sua ficha. Toque em Iniciar, marque cada exercício e acompanhe o treino do outro ao vivo. Em laranja, os músculos trabalhados.</p>
     <div class="who" id="who"></div>
     <div class="days" id="days" role="tablist"></div>
@@ -96,7 +97,24 @@ svg line{stroke-linecap:round}
 </style>
 <style>
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-#sair{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid #4b5fae;background:transparent;color:#fff}
+.acct{position:relative}
+#acct{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid #4b5fae;background:transparent;color:#fff;font-weight:600}
+#acct[aria-expanded=true]{background:#1f3685}
+.av{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font:800 15px Archivo}
+.menu{position:absolute;left:0;top:calc(100% + 8px);z-index:40;min-width:240px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:6px}
+.menu[hidden]{display:none}@media(min-width:640px){.menu{left:auto;right:0}}
+.mi{padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}.mi b,.mi span{display:block}.mi span{font-size:14px;color:var(--mut)}
+#sair{width:100%;text-align:left;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:none;color:#d23b1b;font-weight:600}
+#sair:hover,#sair:focus-visible{background:var(--soft)}
+.net{position:sticky;top:0;z-index:45;background:#ffe08a;color:#3a2a00;text-align:center;padding:8px 12px;font-size:14px;font-weight:600}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.dock[hidden]{display:none}.dock div{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dock p{margin:0;font-weight:600}.dock small{display:block;font-weight:400;color:var(--mut)}
+body.docked{padding-bottom:84px}
+.chk em{font-style:normal;font-weight:400;font-size:13px;color:var(--mut)}
+.days button small.hj{color:var(--acc);font-weight:700}
+.pw{position:relative}.pw input{padding-right:70px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--band);font-weight:700;min-height:40px;padding:0 8px}
 .who button{flex:1 1 260px;border-radius:18px!important}
 .who button em{font-style:normal;font-size:12px;background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 .who button i{display:block;font-style:normal;font-size:13px;margin-top:4px;font-weight:600}
@@ -127,10 +145,12 @@ dialog h2{font-size:26px;margin-bottom:8px}dialog form{display:flex;gap:10px;jus
 <div id="login"><div class="box"><h1>Treino do casal</h1><p>Entre com o mesmo e-mail e senha do sistema do escritório.</p>
 <p id="lw">Carregando…</p>
 <form id="lf" hidden><label for="lem">E-mail</label><input id="lem" type="email" autocomplete="username" required>
-<label for="lpw">Senha</label><input id="lpw" type="password" autocomplete="current-password" required>
+<label for="lpw">Senha</label><div class="pw"><input id="lpw" type="password" autocomplete="current-password" required><button type="button" id="lshow" aria-label="Mostrar senha">Mostrar</button></div>
 <button id="lbtn" class="pri">Entrar</button><button type="button" id="lreset">Esqueci minha senha</button><div id="lerr" role="alert"></div></form></div></div>
 <dialog id="fin"><h2>Finalizar treino?</h2><p id="fintxt"></p><form method="dialog"><button value="no" class="sec">Continuar treinando</button><button value="ok" class="pri">Sim, finalizar</button></form></dialog>
 <div id="toast" hidden role="status"></div>
+<dialog id="saidlg"><h2>Sair da conta?</h2><p id="saitxt">Para voltar, você vai precisar do e-mail e da senha.</p><form method="dialog"><button value="no" class="sec">Cancelar</button><button value="ok" class="pri">Sair</button></form></dialog>
+<div id="dock" class="dock" hidden><div><p id="dtxt"></p><button id="dfin" class="pri">Finalizar</button></div></div>
 <section class="info"><div class="wrap" id="info"></div></section>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -248,7 +268,8 @@ const DN=['Seg','Ter','Qua','Qui','Sex'];
 const CFG={apiKey:"AIzaSyAdpnZumiJoDRVuNbIYoiJIpPWx-5hG4r8",authDomain:"jesiely-melo-arquitetura.firebaseapp.com",projectId:"jesiely-melo-arquitetura",storageBucket:"jesiely-melo-arquitetura.firebasestorage.app",messagingSenderId:"932539247943",appId:"1:932539247943:web:20a65645e25c33d3cbf062"};
 const CASAL={'gvinmaho92@gmail.com':'ele','jesielymelo@gmail.com':'ela'};
 let st={p:'ele',d:Math.min(Math.max(new Date().getDay(),1),5)-1};
-let me=null,user=null,sess={},unsub=null,pendFin=false;
+let me=null,user=null,sess={},unsub=null,pendFin=false,loaded=false,lock=null;
+const TODAY=new Date().getDay()-1;
 const $=i=>document.getElementById(i);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -268,14 +289,14 @@ function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTime
 
 auth.onAuthStateChanged(u=>{
   if(unsub){unsub();unsub=null}
-  if(!u){user=me=null;$('login').hidden=false;$('lf').hidden=false;$('lw').hidden=true;return}
+  if(!u){user=me=null;$('dock').hidden=true;document.body.classList.remove('docked');$('login').hidden=false;$('lf').hidden=false;$('lw').hidden=true;return}
   const p=CASAL[(u.email||'').toLowerCase()];
   if(!p){auth.signOut();$('lerr').textContent='Este e-mail não tem acesso ao treino.';return}
-  user=u;me=p;st.p=p;$('login').hidden=true;$('quem').textContent=P[p].nome;
+  user=u;me=p;st.p=p;loaded=false;$('login').hidden=true;$('quem').textContent=P[p].nome;$('av').textContent=P[p].nome[0];$('mnome').textContent=P[p].nome;$('memail').textContent=u.email;
   const d=new Date();d.setDate(d.getDate()-30);
   unsub=col.where('data','>=',ymd(d)).onSnapshot(snap=>{
     sess={};snap.forEach(x=>sess[x.id]=x.data({serverTimestamps:'estimate'}));
-    drawWho();drawSess();syncChecks();drawHist();
+    loaded=true;drawWho();drawSess();syncChecks();drawHist();wake();
     if(pendFin){pendFin=false;openFin()}
   },e=>toast('Sem acesso aos dados: confira as regras do Firestore. ('+e.code+')'));
   render();
@@ -293,6 +314,7 @@ $('lreset').addEventListener('click',async()=>{
 });
 
 function status(p){
+  if(!loaded)return{c:'off',t:'Carregando…'};
   const s=today(p);if(!s)return{c:'off',t:'Ainda não treinou hoje'};
   const n=nEx(p,s.dia),f=(s.feitos||[]).length;
   return s.fim?{c:'fim',t:`Treino de ${DN[s.dia]} concluído · ${hm(s.inicio)}–${hm(s.fim)} (${dur(s.inicio,s.fim)})`}
@@ -301,7 +323,7 @@ function status(p){
 function drawWho(){
   if(!me)return;
   $('who').innerHTML=Object.entries(P).map(([k,v])=>{const z=status(k);return `<button data-p="${k}" aria-pressed="${st.p===k}"><b>${v.nome}${k===me?' <em>você</em>':''}</b><span>${v.meta}</span><i class="${z.c}">${esc(z.t)}</i></button>`}).join('');
-  $('days').innerHTML=P[st.p].dias.map((d,i)=>`<button role="tab" data-d="${i}" aria-selected="${st.d===i}">${DN[i]}<small>${d.t.split(' ')[0]}</small></button>`).join('');
+  $('days').innerHTML=P[st.p].dias.map((d,i)=>`<button role="tab" data-d="${i}" aria-selected="${st.d===i}">${DN[i]}${i===TODAY?'<small class="hj">Hoje</small>':`<small>${d.t.split(' ')[0]}</small>`}</button>`).join('');
 }
 
 let anims=[];
@@ -315,7 +337,7 @@ function drawDay(){
    return `<article class="card"><div class="anim" tabindex="0" role="button" aria-label="Pausar ou continuar animação de ${e.n}" data-i="${i}"><span class="n">${i+1}</span><span class="pz"></span><svg viewBox="0 0 200 196"><g><line x1="0" y1="186" x2="200" y2="186" class="fl"/>${e.pr||''}</g><g class="fg"></g></svg></div>
    <div class="body"><h3>${e.n}</h3><div class="mus">${e.m.map(k=>`<span>${MN[k]}</span>`).join('')}</div><div class="chips"><span>${s}</span>${r!=='—'?`<span>descanso ${r}</span>`:''}${o?`<span>${o}</span>`:''}</div>
    ${e.d?`<p>${e.d}</p>`:''}${st.p==='ele'&&e.c?`<p class="spine"><b>Coluna:</b> ${e.c}</p>`:''}
-   <label class="chk"><input type="checkbox" data-i="${i}"> Feito</label></div></article>`}).join('')}</div>`;
+   <label class="chk"><input type="checkbox" data-i="${i}"> <span>Feito</span></label></div></article>`}).join('')}</div>`;
   anims=[...document.querySelectorAll('.anim')].map(el=>({el,g:el.querySelector('.fg'),pz:el.querySelector('.pz'),e:X[D.x[+el.dataset.i][0]],run:!reduce,t0:performance.now(),off:+el.dataset.i*370,ph:.5}));
   anims.forEach(a=>{paint(a,.5);a.pz.textContent=a.run?'':'toque para animar'});
   drawSess();syncChecks();
@@ -328,11 +350,15 @@ function drawSess(){
   else if(!s.fim)h=`<p><span class="live"></span><b>Em andamento</b> · início ${hm(s.inicio)} · ${dur(s.inicio)}</p>${own?'<button id="fbtn" class="sec">Finalizar treino</button>':''}`;
   else h=`<p><b>Treino concluído</b> · início ${hm(s.inicio)} · fim ${hm(s.fim)} · duração ${dur(s.inicio,s.fim)}</p>`;
   el.innerHTML=h;
+  const r=today(me),dk=$('dock'),show=!!(r&&!r.fim&&st.p===me);
+  dk.hidden=!show;document.body.classList.toggle('docked',show);
+  if(show)$('dtxt').innerHTML=`${(r.feitos||[]).length} de ${nEx(me,r.dia)} exercícios<small>Treino de ${DN[r.dia]} · ${dur(r.inicio)} desde ${hm(r.inicio)}</small>`;
 }
 function syncChecks(){
   if(!$('pc'))return;
   const s=today(st.p),on=s&&s.dia===st.d,f=on?(s.feitos||[]):[],ed=on&&st.p===me&&!s.fim;
-  document.querySelectorAll('.chk input').forEach(c=>{const i=+c.dataset.i;c.checked=f.includes(i);c.disabled=!ed;c.closest('.card').classList.toggle('done',c.checked)});
+  const hint=st.p!==me?'':!s?'<em>Toque em Iniciar para marcar</em>':s.fim?'':!on?`<em>Hoje é o treino de ${DN[s.dia]}</em>`:'';
+  document.querySelectorAll('.chk input').forEach(c=>{const i=+c.dataset.i;c.checked=f.includes(i);c.disabled=!ed;c.nextElementSibling.innerHTML=ed||c.checked?'Feito':(hint||'Feito');c.closest('.card').classList.toggle('done',c.checked)});
   const n=nEx(st.p,st.d);$('pc').textContent=`${f.length} de ${n}`;$('pb').style.width=(f.length/n*100)+'%';
 }
 function drawHist(){
@@ -341,6 +367,13 @@ function drawHist(){
   el.innerHTML=`<h2>Últimos treinos · ${P[p].nome}</h2>`+(rows.length?`<table class="stack"><thead><tr><th>Data</th><th>Treino</th><th>Início</th><th>Fim</th><th>Duração</th><th>Feitos</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${esc(s.data.split('-').reverse().slice(0,2).join('/'))}</td><td>${DN[s.dia]??''}</td><td>${hm(s.inicio)}</td><td>${s.fim?hm(s.fim):'em andamento'}</td><td>${s.fim?dur(s.inicio,s.fim):''}</td><td>${(s.feitos||[]).length}/${nEx(p,s.dia)}</td></tr>`).join('')}</tbody></table>`:'<p>Nenhum treino registrado ainda.</p>');
 }
 
+async function wake(){
+  const r=me&&today(me),need=!!(r&&!r.fim);
+  try{if(need&&!lock&&'wakeLock'in navigator&&document.visibilityState==='visible'){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}
+  else if(!need&&lock){await lock.release();lock=null}}catch(e){}
+}
+document.addEventListener('visibilitychange',wake);
+const netUp=()=>$('net').hidden=navigator.onLine;addEventListener('online',netUp);addEventListener('offline',netUp);netUp();
 async function iniciar(){
   const ref=col.doc(sid(me));
   try{await db.runTransaction(async tx=>{const x=await tx.get(ref);if(x.exists)return;tx.set(ref,{perfil:me,email:user.email,data:hoje(),dia:st.d,inicio:FV.serverTimestamp(),fim:null,feitos:[]})})}
@@ -422,20 +455,26 @@ function drawInfo(){
 
 function render(){drawWho();drawDay();drawInfo();drawHist()}
 
+function toggleMenu(open){const m=$('menu'),a=$('acct'),o=open??m.hidden;m.hidden=!o;a.setAttribute('aria-expanded',o);if(o)$('sair').focus()}
+document.addEventListener('click',ev=>{if(!$('menu').hidden&&!ev.target.closest('.acct'))toggleMenu(false)},true);
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('menu').hidden){toggleMenu(false);$('acct').focus()}});
+$('saidlg').addEventListener('close',()=>{if($('saidlg').returnValue==='ok'){lock&&lock.release();auth.signOut()}});
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button,.anim');if(!b)return;
   if(b.dataset.p){st.p=b.dataset.p;render()}
   else if(b.dataset.d){st.d=+b.dataset.d;drawWho();drawDay()}
   else if(b.dataset.go){st.d=+b.dataset.go;drawWho();drawDay()}
-  else if(b.id==='ini'){b.disabled=true;iniciar()}
-  else if(b.id==='fbtn')openFin();
-  else if(b.id==='sair')auth.signOut();
+  else if(b.id==='ini'){b.disabled=true;b.textContent='Iniciando…';iniciar()}
+  else if(b.id==='fbtn'||b.id==='dfin')openFin();
+  else if(b.id==='acct'){toggleMenu()}
+  else if(b.id==='lshow'){const i=$('lpw'),v=i.type==='password';i.type=v?'text':'password';b.textContent=v?'Ocultar':'Mostrar';b.setAttribute('aria-label',v?'Ocultar senha':'Mostrar senha')}
+  else if(b.id==='sair'){toggleMenu(false);const r=today(me);$('saitxt').textContent=r&&!r.fim?'Seu treino de hoje continua em andamento e o horário segue contando. Para voltar, você vai precisar do e-mail e da senha.':'Para voltar, você vai precisar do e-mail e da senha.';$('saidlg').showModal()}
   else if(b.classList.contains('anim')){const a=anims[+b.dataset.i];a.run=!a.run;a.pz.textContent=a.run?'':'pausado'}
 });
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList.contains('anim')){ev.preventDefault();ev.target.click()}});
 document.addEventListener('change',async ev=>{
   const c=ev.target;if(c.type!=='checkbox'||!me)return;const s=today(me);if(!s||s.fim)return;
-  const i=+c.dataset.i,ref=col.doc(sid(me));
+  const i=+c.dataset.i,ref=col.doc(sid(me));if(c.checked)try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
   const f=new Set(s.feitos||[]);c.checked?f.add(i):f.delete(i);
   if(c.checked&&f.size===nEx(me,s.dia))pendFin=true;
   try{await ref.update({feitos:c.checked?FV.arrayUnion(i):FV.arrayRemove(i)})}catch(e){pendFin=false;toast('Não foi possível salvar ('+e.code+').');syncChecks()}
