@@ -1,0 +1,15 @@
+// Cole este bloco DENTRO de "match /databases/{database}/documents { ... }"
+// nas regras do Firestore do projeto jesiely-melo-arquitetura, junto com as regras que já existem.
+match /treino_sessoes/{id} {
+  function casal() {
+    return request.auth != null
+      && request.auth.token.email in ['gvinmaho92@gmail.com', 'jesielymelo@gmail.com'];
+  }
+  function dono() {
+    return request.auth.token.email == (resource == null ? request.resource.data.email : resource.data.email);
+  }
+  allow read: if casal();
+  allow create: if casal() && request.resource.data.email == request.auth.token.email;
+  allow update: if casal() && dono() && resource.data.fim == null;
+  allow delete: if false;
+}
