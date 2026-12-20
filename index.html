@@ -180,6 +180,7 @@ body.docked{padding-bottom:100px}
 <div id="toast" class="glass" hidden role="status"></div>
 <input type="file" id="ffile" accept="image/*" hidden>
 <dialog id="fotodlg" class="glass"><h2>Nova foto de perfil</h2><p>É assim que ela vai aparecer para vocês dois.</p><img id="fprev" class="fprev" alt="Prévia da nova foto"><form method="dialog"><button value="no">Cancelar</button><button value="ok">Usar foto</button></form></dialog>
+<dialog id="trocadlg" class="glass"><h2>Trocar o treino de hoje?</h2><p id="trocatxt"></p><form method="dialog"><button value="no">Cancelar</button><button value="ok">Trocar</button></form></dialog>
 <dialog id="rmdlg" class="glass"><h2>Remover foto?</h2><p>Seu perfil volta a mostrar a inicial do nome.</p><form method="dialog"><button value="no">Cancelar</button><button value="ok">Remover</button></form></dialog>
 <dialog id="saidlg" class="glass"><h2>Sair da conta?</h2><p id="saitxt">Para voltar, você vai precisar do e-mail e da senha.</p><form method="dialog"><button value="no">Cancelar</button><button value="ok">Sair</button></form></dialog>
 <div id="dock" class="dock glass" hidden><div><p id="dtxt"></p><button id="dfin" class="pri">Finalizar</button></div></div>
@@ -329,7 +330,9 @@ auth.onAuthStateChanged(u=>{
   unsubF=db.collection('treino_perfis').onSnapshot(sn=>{fotos={};sn.forEach(x=>{const f=x.data().foto;if(okFoto(f))fotos[x.id]=f});drawAv();drawWho()},()=>{});
   unsub=col.where('data','>=',ymd(d)).onSnapshot(snap=>{
     sess={};snap.forEach(x=>sess[x.id]=x.data({serverTimestamps:'estimate'}));
-    loaded=true;drawWho();drawSess();syncChecks();drawHist();wake();
+    const first=!loaded;loaded=true;const r=today(me);
+    if(first&&r&&r.dia!==st.d&&st.p===me){st.d=r.dia;drawWho();drawDay()}
+    drawWho();drawSess();syncChecks();drawHist();wake();
     if(pendFin){pendFin=false;openFin()}
   },e=>toast('Sem acesso aos dados: confira as regras do Firestore. ('+e.code+')'));
   render();
@@ -381,7 +384,8 @@ function drawDay(){
 function drawSess(){
   const el=$('sess');if(!el||!me)return;
   const p=st.p,own=p===me,s=today(p),nm=P[p].nome;let h='';
-  if(s&&s.dia!==st.d)h=`<p>Hoje ${own?'você está fazendo':nm+' está fazendo'} o treino de <b>${DN[s.dia]}</b>.</p><button class="sec" data-go="${s.dia}">Ver treino de ${DN[s.dia]}</button>`;
+  if(s&&s.dia!==st.d&&own&&!s.fim)h=`<p>Você começou o treino de <b>${DN[s.dia]}</b>. Quer fazer o de <b>${DN[st.d]}</b> hoje?</p><button class="pri" data-troca="${st.d}">Trocar para ${DN[st.d]}</button><button class="sec" data-go="${s.dia}">Voltar para ${DN[s.dia]}</button>`;
+  else if(s&&s.dia!==st.d)h=`<p>Hoje ${own?'você fez':nm+(s.fim?' fez':' está fazendo')} o treino de <b>${DN[s.dia]}</b>.</p><button class="sec" data-go="${s.dia}">Ver treino de ${DN[s.dia]}</button>`;
   else if(!s)h=own?`<p>Toque em <b>Iniciar</b> quando começar: o horário fica registrado e o outro acompanha ao vivo.</p><button id="ini" class="pri">Iniciar treino</button>`:`<p>${nm} ainda não começou o treino de hoje.</p>`;
   else if(!s.fim)h=`<p><span class="live"></span><b>Em andamento</b> · início ${hm(s.inicio)} · ${dur(s.inicio)}</p>${own?'<button id="fbtn" class="sec">Finalizar treino</button>':''}`;
   else h=`<p><b>Treino concluído</b> · início ${hm(s.inicio)} · fim ${hm(s.fim)} · duração ${dur(s.inicio,s.fim)}</p>`;
@@ -392,8 +396,8 @@ function drawSess(){
 }
 function syncChecks(){
   if(!$('pc'))return;
-  const s=today(st.p),on=s&&s.dia===st.d,f=on?(s.feitos||[]):[],ed=on&&st.p===me&&!s.fim;
-  const hint=st.p!==me?'':!s?'<em>Toque em Iniciar para marcar</em>':s.fim?'':!on?`<em>Hoje é o treino de ${DN[s.dia]}</em>`:'';
+  const s=today(st.p),on=s&&s.dia===st.d,f=on?(s.feitos||[]):[],ed=!!(s&&st.p===me&&!s.fim);
+  const hint=st.p!==me?'':!s?'<em>Toque em Iniciar para marcar</em>':'';
   document.querySelectorAll('.chk input').forEach(c=>{const i=+c.dataset.i;c.checked=f.includes(i);c.disabled=!ed;c.nextElementSibling.innerHTML=ed||c.checked?'Feito':(hint||'Feito');c.closest('.card').classList.toggle('done',c.checked)});
   const n=nEx(st.p,st.d);$('pc').textContent=`${f.length} de ${n}`;$('pb').style.width=(f.length/n*100)+'%';
 }
@@ -522,6 +526,7 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('button,.anim');if(!b)return;
   if(b.dataset.p){st.p=b.dataset.p;render()}
   else if(b.dataset.d){st.d=+b.dataset.d;drawWho();drawDay()}
+  else if(b.dataset.troca){trocar(+b.dataset.troca,null)}
   else if(b.dataset.go){st.d=+b.dataset.go;drawWho();drawDay()}
   else if(b.id==='ini'){b.disabled=true;b.textContent='Iniciando…';iniciar()}
   else if(b.id==='fbtn'||b.id==='dfin')openFin();
@@ -536,10 +541,23 @@ document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev
 document.addEventListener('change',async ev=>{
   const c=ev.target;if(c.type!=='checkbox'||!me)return;const s=today(me);if(!s||s.fim)return;
   const i=+c.dataset.i,ref=col.doc(sid(me));if(c.checked)try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  if(s.dia!==st.d){if(!c.checked)return;trocar(st.d,i);return}
   const f=new Set(s.feitos||[]);c.checked?f.add(i):f.delete(i);
   if(c.checked&&f.size===nEx(me,s.dia))pendFin=true;
   try{await ref.update({feitos:c.checked?FV.arrayUnion(i):FV.arrayRemove(i)})}catch(e){pendFin=false;toast('Não foi possível salvar ('+e.code+').');syncChecks()}
 });
+let trocaPend=null;
+async function trocar(d,i){
+  const s=today(me);if(!s||s.fim)return;
+  const n=(s.feitos||[]).length;
+  if(n){trocaPend={d,i};$('trocatxt').textContent=`Você já marcou ${n} exercício${n>1?'s':''} no treino de ${DN[s.dia]}. Ao trocar para ${DN[d]}, essas marcações são apagadas. O horário de início continua o mesmo.`;$('trocadlg').showModal();return}
+  await salvaTroca(d,i);
+}
+async function salvaTroca(d,i){
+  try{await col.doc(sid(me)).update({dia:d,feitos:i==null?[]:[i]});toast(`Treino trocado para ${DN[d]}`)}
+  catch(e){toast('Não foi possível trocar ('+e.code+').');syncChecks()}
+}
+$('trocadlg').addEventListener('close',()=>{const t=trocaPend;trocaPend=null;if($('trocadlg').returnValue==='ok'&&t)salvaTroca(t.d,t.i);else syncChecks()});
 $('fin').addEventListener('close',async()=>{
   if($('fin').returnValue!=='ok')return;
   try{await col.doc(sid(me)).update({fim:FV.serverTimestamp()})}catch(e){toast('Não foi possível finalizar ('+e.code+').')}
