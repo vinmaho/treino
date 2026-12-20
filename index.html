@@ -309,7 +309,9 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const hoje=()=>ymd(new Date());
 const sid=p=>`${p}_${hoje()}`;
-const today=p=>sess[sid(p)];
+const doDia=p=>Object.entries(sess).filter(([,x])=>x.perfil===p&&x.data===hoje()).map(([id,x])=>({...x,_id:id})).sort((a,b)=>(td(a.inicio)||0)-(td(b.inicio)||0));
+const today=p=>{const l=doDia(p);return l.find(x=>!x.fim)||l[l.length-1]};
+const curRef=()=>col.doc(today(me)._id);
 const td=v=>v&&v.toDate?v.toDate():null;
 const hm=v=>{const d=td(v);return d?d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'--:--'};
 const dur=(a,b)=>{const A=td(a),B=b?td(b):new Date();if(!A||!B)return'';const m=Math.max(0,Math.round((B-A)/60000));return m<60?`${m} min`:`${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`};
@@ -353,7 +355,7 @@ function status(p){
   if(!loaded)return{c:'off',t:'Carregando…'};
   const s=today(p);if(!s)return{c:'off',t:'Ainda não treinou hoje'};
   const n=nEx(p,s.dia),f=(s.feitos||[]).length;
-  return s.fim?{c:'fim',t:`Treino de ${DN[s.dia]} concluído · ${hm(s.inicio)}–${hm(s.fim)} (${dur(s.inicio,s.fim)})`}
+  const k=doDia(p).length;return s.fim?{c:'fim',t:k>1?`${k} treinos hoje · último: ${DN[s.dia]} ${hm(s.inicio)}–${hm(s.fim)}`:`Treino de ${DN[s.dia]} concluído · ${hm(s.inicio)}–${hm(s.fim)} (${dur(s.inicio,s.fim)})`}
    :{c:'on',t:`Treinando desde ${hm(s.inicio)} · ${f} de ${n} · ${dur(s.inicio)}`};
 }
 const okFoto=f=>typeof f==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f);
@@ -385,10 +387,11 @@ function drawSess(){
   const el=$('sess');if(!el||!me)return;
   const p=st.p,own=p===me,s=today(p),nm=P[p].nome;let h='';
   if(s&&s.dia!==st.d&&own&&!s.fim)h=`<p>Você começou o treino de <b>${DN[s.dia]}</b>. Quer fazer o de <b>${DN[st.d]}</b> hoje?</p><button class="pri" data-troca="${st.d}">Trocar para ${DN[st.d]}</button><button class="sec" data-go="${s.dia}">Voltar para ${DN[s.dia]}</button>`;
+  else if(s&&s.fim&&own&&s.dia!==st.d)h=`<p>Você já concluiu ${doDia(me).length>1?doDia(me).length+' treinos':'o treino de <b>'+DN[s.dia]+'</b>'} hoje. Quer fazer também o de <b>${DN[st.d]}</b>?</p><button id="ini" class="pri">Iniciar treino de ${DN[st.d]}</button>`;
   else if(s&&s.dia!==st.d)h=`<p>Hoje ${own?'você fez':nm+(s.fim?' fez':' está fazendo')} o treino de <b>${DN[s.dia]}</b>.</p><button class="sec" data-go="${s.dia}">Ver treino de ${DN[s.dia]}</button>`;
   else if(!s)h=own?`<p>Toque em <b>Iniciar</b> quando começar: o horário fica registrado e o outro acompanha ao vivo.</p><button id="ini" class="pri">Iniciar treino</button>`:`<p>${nm} ainda não começou o treino de hoje.</p>`;
   else if(!s.fim)h=`<p><span class="live"></span><b>Em andamento</b> · início ${hm(s.inicio)} · ${dur(s.inicio)}</p>${own?'<button id="fbtn" class="sec">Finalizar treino</button>':''}`;
-  else h=`<p><b>Treino concluído</b> · início ${hm(s.inicio)} · fim ${hm(s.fim)} · duração ${dur(s.inicio,s.fim)}</p>`;
+  else h=`<p><b>Treino concluído</b> · início ${hm(s.inicio)} · fim ${hm(s.fim)} · duração ${dur(s.inicio,s.fim)}</p>${own?'<button id="ini" class="sec">Iniciar outro treino</button>':''}`;
   el.innerHTML=h;
   const r=today(me),dk=$('dock'),show=!!(r&&!r.fim&&st.p===me);
   dk.hidden=!show;document.body.classList.toggle('docked',show);
@@ -397,13 +400,13 @@ function drawSess(){
 function syncChecks(){
   if(!$('pc'))return;
   const s=today(st.p),on=s&&s.dia===st.d,f=on?(s.feitos||[]):[],ed=!!(s&&st.p===me&&!s.fim);
-  const hint=st.p!==me?'':!s?'<em>Toque em Iniciar para marcar</em>':'';
+  const hint=st.p!==me?'':(!s||s.fim)&&!(s&&s.fim&&on)?'<em>Toque em Iniciar para marcar</em>':'';
   document.querySelectorAll('.chk input').forEach(c=>{const i=+c.dataset.i;c.checked=f.includes(i);c.disabled=!ed;c.nextElementSibling.innerHTML=ed||c.checked?'Feito':(hint||'Feito');c.closest('.card').classList.toggle('done',c.checked)});
   const n=nEx(st.p,st.d);$('pc').textContent=`${f.length} de ${n}`;$('pb').style.width=(f.length/n*100)+'%';
 }
 function drawHist(){
   const el=$('hist');if(!el||!me)return;const p=st.p;
-  const rows=Object.values(sess).filter(s=>s.perfil===p&&s.inicio).sort((a,b)=>a.data<b.data?1:-1).slice(0,10);
+  const rows=Object.values(sess).filter(s=>s.perfil===p&&s.inicio).sort((a,b)=>(td(b.inicio)||0)-(td(a.inicio)||0)).slice(0,10);
   el.innerHTML=`<h2 class="sh">Últimos treinos · ${P[p].nome}</h2>`+(rows.length?`<ul class="list">${rows.map(s=>`<li><div><b>${esc(s.data.split('-').reverse().slice(0,2).join('/'))} · ${DN[s.dia]??''}</b><span>${(s.feitos||[]).length} de ${nEx(p,s.dia)} exercícios</span></div><div class="r"><b>${s.fim?dur(s.inicio,s.fim):'Em andamento'}</b><span>${hm(s.inicio)}${s.fim?'–'+hm(s.fim):''}</span></div></li>`).join('')}</ul>`:'<ul class="list"><li><span>Nenhum treino registrado ainda.</span></li></ul>');
 }
 
@@ -415,8 +418,9 @@ async function wake(){
 document.addEventListener('visibilitychange',wake);
 const netUp=()=>$('net').hidden=navigator.onLine;addEventListener('online',netUp);addEventListener('offline',netUp);netUp();
 async function iniciar(){
-  const ref=col.doc(sid(me));
-  try{await db.runTransaction(async tx=>{const x=await tx.get(ref);if(x.exists)return;tx.set(ref,{perfil:me,email:user.email,data:hoje(),dia:st.d,inicio:FV.serverTimestamp(),fim:null,feitos:[]})})}
+  const r=today(me);if(r&&!r.fim)return;
+  const ref=col.doc(`${me}_${hoje()}_${Date.now()}`);
+  try{await ref.set({perfil:me,email:user.email,data:hoje(),dia:st.d,inicio:FV.serverTimestamp(),fim:null,feitos:[]})}
   catch(e){toast('Não foi possível iniciar ('+(e.code||e.message)+').')}
 }
 function openFin(){const s=today(me);$('fintxt').textContent=`Você marcou ${(s?.feitos||[]).length} de ${nEx(me,s?.dia??st.d)} exercícios. O horário de término (${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}) será registrado e o treino de hoje não poderá mais ser alterado.`;$('fin').showModal()}
@@ -540,7 +544,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList.contains('anim')){ev.preventDefault();ev.target.click()}});
 document.addEventListener('change',async ev=>{
   const c=ev.target;if(c.type!=='checkbox'||!me)return;const s=today(me);if(!s||s.fim)return;
-  const i=+c.dataset.i,ref=col.doc(sid(me));if(c.checked)try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  const i=+c.dataset.i,ref=curRef();if(c.checked)try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
   if(s.dia!==st.d){if(!c.checked)return;trocar(st.d,i);return}
   const f=new Set(s.feitos||[]);c.checked?f.add(i):f.delete(i);
   if(c.checked&&f.size===nEx(me,s.dia))pendFin=true;
@@ -554,13 +558,13 @@ async function trocar(d,i){
   await salvaTroca(d,i);
 }
 async function salvaTroca(d,i){
-  try{await col.doc(sid(me)).update({dia:d,feitos:i==null?[]:[i]});toast(`Treino trocado para ${DN[d]}`)}
+  try{await curRef().update({dia:d,feitos:i==null?[]:[i]});toast(`Treino trocado para ${DN[d]}`)}
   catch(e){toast('Não foi possível trocar ('+e.code+').');syncChecks()}
 }
 $('trocadlg').addEventListener('close',()=>{const t=trocaPend;trocaPend=null;if($('trocadlg').returnValue==='ok'&&t)salvaTroca(t.d,t.i);else syncChecks()});
 $('fin').addEventListener('close',async()=>{
   if($('fin').returnValue!=='ok')return;
-  try{await col.doc(sid(me)).update({fim:FV.serverTimestamp()})}catch(e){toast('Não foi possível finalizar ('+e.code+').')}
+  try{await curRef().update({fim:FV.serverTimestamp()})}catch(e){toast('Não foi possível finalizar ('+e.code+').')}
 });
 setInterval(()=>{if(me){drawWho();drawSess()}},30000);
 requestAnimationFrame(loop);
